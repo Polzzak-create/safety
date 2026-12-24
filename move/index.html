@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>하이바 주소가 바뀌었습니다</title>
+<!-- 옛 주소에만 두는 안내 화면. 이 기기에만 남은 글이 없으면 바로 새 주소로 보내고, 있으면 단추 한 번으로 새 주소에 옮긴다. 옛 기록은 지우지 않는다 -->
+<style>body{margin:0;background:#fff;color:#1c2530;font:17px/1.6 system-ui,sans-serif}main{max-width:480px;margin:12vh auto 0;padding:0 20px}h1{font-size:24px}button{font:inherit;font-weight:700;width:100%;padding:14px;border:0;border-radius:10px;background:#1c4f8a;color:#fff}button:disabled{opacity:.5}a{color:#1c4f8a}</style></head>
+<body><main hidden><h1>하이바 주소가 바뀌었습니다</h1><p id="m"></p><button id="b">새 주소로 옮기기</button><p><a id="a">옮기지 않고 새 주소 열기</a></p></main>
+<script>
+const NEW='https://hiba-safety.github.io',TO=NEW+'/',$=i=>document.getElementById(i),go=()=>location.replace(TO+location.search+location.hash);
+$('a').href=TO;
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('safety-loop',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const ask=q=>new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+/* 서버에 이미 있는 사본(srv:, f:)은 로그인하면 다시 받으므로, 아직 못 보낸 것이 있을 때만 함께 옮긴다 */
+async function collect(){const d=await idb(),st=()=>d.transaction('kv').objectStore('kv'),K=(await ask(st().getAllKeys())).map(String),get=k=>ask(st().get(k)),kv=[];
+const refs=new Set(),want=new Set();
+for(const k of K){if(!/^srv:[^:]+$/.test(k))continue;const v=await get(k),up=Object.keys(v?.up||{});if(!(v?.pend?.length||up.length||v?.logs?.length||v?.S))continue;want.add(k);K.filter(x=>x.startsWith(k+':d:')).forEach(x=>want.add(x));up.forEach(r=>refs.add(r))}
+for(const k of K){if(/^srv:/.test(k)&&!want.has(k)||/^f:/.test(k)&&!refs.has(k)||k==='state'&&K.includes('state2'))continue;let v=await get(k);
+/* 고른 PC 폴더는 주소가 바뀌면 쓸 수 없어 현장 이름만 옮긴다 */
+if(/^smf:/.test(k))v=JSON.parse(JSON.stringify({sites:v?.sites||[],off:v?.off||[]}));kv.push([k,v])}
+const pick=(s,f)=>Object.keys(s).filter(f).map(k=>[k,s.getItem(k)]);
+return{kv,ls:pick(localStorage,k=>/^hiba-(lang|ltr-from)$/.test(k)),ss:pick(sessionStorage,k=>k.startsWith('hiba-ltr:'))}}
+(async()=>{if(/^#q-/.test(location.hash)||localStorage.getItem('hiba-moved'))return go();
+let P;try{P=await collect()}catch(e){console.error(e);$('m').textContent='이 기기에 남은 글을 확인하지 못했습니다. 새로고침해 주세요.';$('b').hidden=true;document.querySelector('main').hidden=false;return}
+if(!P.kv.some(([k])=>!/^smf:/.test(k))&&!P.ss.length)return go();
+document.querySelector('main').hidden=false;$('m').textContent='이 기기에만 저장된 글이 있습니다. 아래 단추를 누르면 새 주소로 함께 옮깁니다. 여기 있는 글은 지우지 않습니다.';
+$('b').onclick=()=>{const w=open(TO+'#move','_blank');if(!w)return $('m').textContent='새 창이 막혔습니다. 주소창 옆에서 팝업을 허용하고 다시 눌러 주세요.';
+$('b').disabled=true;$('m').textContent='옮기는 중입니다. 창을 닫지 마세요.';
+const end=m=>{removeEventListener('message',on);clearTimeout(t);$('b').disabled=false;$('m').textContent=m},t=setTimeout(()=>end('옮기지 못했습니다. 새 창을 닫고 다시 눌러 주세요. 글은 여기에 그대로 있습니다.'),60000);
+const on=e=>{if(e.origin!==NEW||e.source!==w)return;const h=e.data?.hiba;
+if(h==='ready')try{w.postMessage({hiba:'move',...P},NEW)}catch(x){console.error(x);end('옮기지 못했습니다. 글은 여기에 그대로 있습니다.')}
+if(h==='fail')end('옮기지 못했습니다. 글은 여기에 그대로 있습니다.');
+if(h==='done'){if(!e.data.left)localStorage.setItem('hiba-moved','1');end(e.data.left?`옮겼습니다. 새 주소에 이미 있던 ${e.data.left}건은 바꾸지 않았습니다.`:'모두 옮겼습니다. 새 창에서 로그인해 이어서 쓰세요.');$('b').hidden=!e.data.left}};
+addEventListener('message',on)}})();
+</script></body></html>

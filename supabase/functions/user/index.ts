@@ -2,16 +2,20 @@
 // 비밀 키는 Supabase가 이 기능 안에만 넣어 주며, 여기에 적지 않는다.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// 주소를 옮기는 동안 옛 주소와 새 주소를 모두 받는다
+const sites = ["https://hiba-safety.github.io", "https://polzzak-create.github.io"];
 const cors = {
-  "Access-Control-Allow-Origin": "https://polzzak-create.github.io",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const from = req.headers.get("Origin") ?? "";
+  const head = { ...cors, "Access-Control-Allow-Origin": sites.includes(from) ? from : sites[0] };
+  const reply = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { ...head, "Content-Type": "application/json" } });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: head });
   try {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
       auth: { persistSession: false, autoRefreshToken: false },
