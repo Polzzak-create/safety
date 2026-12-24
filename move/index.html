@@ -8,11 +8,11 @@ const NEW='https://hiba-safety.github.io',TO=NEW+'/',$=i=>document.getElementByI
 $('a').href=TO;
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('safety-loop',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const ask=q=>new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
-/* 서버에 이미 있는 사본(srv:, f:)은 로그인하면 다시 받으므로, 아직 못 보낸 것이 있을 때만 함께 옮긴다 */
+/* 서버에 이미 있는 사본(srv:, f:, 도장 s:)은 로그인하면 다시 받으므로, 아직 못 보낸 것이 있을 때만 함께 옮긴다 */
 async function collect(){const d=await idb(),st=()=>d.transaction('kv').objectStore('kv'),K=(await ask(st().getAllKeys())).map(String),get=k=>ask(st().get(k)),kv=[];
 const refs=new Set(),want=new Set();
 for(const k of K){if(!/^srv:[^:]+$/.test(k))continue;const v=await get(k),up=Object.keys(v?.up||{});if(!(v?.pend?.length||up.length||v?.logs?.length||v?.S))continue;want.add(k);K.filter(x=>x.startsWith(k+':d:')).forEach(x=>want.add(x));up.forEach(r=>refs.add(r))}
-for(const k of K){if(/^srv:/.test(k)&&!want.has(k)||/^f:/.test(k)&&!refs.has(k)||k==='state'&&K.includes('state2'))continue;let v=await get(k);
+for(const k of K){if(/^srv:/.test(k)&&!want.has(k)||/^f:/.test(k)&&!refs.has(k)||/^s:/.test(k)||k==='state'&&K.includes('state2'))continue;let v=await get(k);
 /* 고른 PC 폴더는 주소가 바뀌면 쓸 수 없어 현장 이름만 옮긴다 */
 if(/^smf:/.test(k))v=JSON.parse(JSON.stringify({sites:v?.sites||[],off:v?.off||[]}));kv.push([k,v])}
 const pick=(s,f)=>Object.keys(s).filter(f).map(k=>[k,s.getItem(k)]);
